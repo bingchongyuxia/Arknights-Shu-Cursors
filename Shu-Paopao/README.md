@@ -1,17 +1,19 @@
 # 黍泡泡 · 午后小憩
 
-[下载完整安装包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.0.0/Shu-Paopao.zip) · [安装与恢复指南](../README.md)
+**[下载 v1.1.0 完整安装包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.0/Shu-Paopao.zip)** · [下载双主题整合包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.0/Shu-Bundle.zip) · [安装与还原指南](../README.md)
+
+完整解压后，双击 `ShuSize.exe`，选好 32、48 或 64 像素，再点「应用光标」。窗口底部会显示当前系统箭头的实测宽度。旧版用户可直接用新版重新应用。
 
 ![全部 17 种动态光标](Preview.gif)
 
-打开完整安装包里的 `Try.html`，点「看打盹」，就能看到黍泡泡在系统忙碌时的小动作。
+打开 `Try.html` 可以离线试用。点「看打盹」，看看系统忙碌时黍泡泡的小动作。
 
-## 按尺寸下载
+## 传统 INF 安装包
 
-每个单独的尺寸包都包含 17 个动态光标和一个安装文件。
+下方每个 ZIP 包含 17 个动画文件和一个 `Install.inf`。这些单档包不含尺寸选择器，Windows 可能会将指针缩小。需要固定尺寸时，请下载上方的完整安装包。
 
 | 32 像素 | 48 像素 | 64 像素 |
 | :---: | :---: | :---: |
 | [小巧](32.zip?raw=true) | [日常使用](48.zip?raw=true) | [大号](64.zip?raw=true) |
 
-解压后右键单击 `Install.inf`，选择「安装」。按 `Win + R`，输入 `main.cpl` 后回车。在「指针」页按尺寸选择对应方案，例如 `Shu - Paopao 48`，点击「应用」。
+解压后右键单击 `Install.inf`，选择「安装」。按 `Win + R`，输入 `main.cpl` 后回车，在「指针」页选择对应方案，例如 `Shu - Paopao 48`，点击「应用」。
