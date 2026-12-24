@@ -8,7 +8,7 @@ using System.Xml;
 using Microsoft.Win32;
 
 // Per-user installer. The login entry is optional and never selects a theme.
-internal static class Engine
+internal static partial class Engine
 {
     const string Cursors = @"Control Panel\Cursors";
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -17,8 +17,10 @@ internal static class Engine
     static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Relative);
     static readonly string Backup = Path.Combine(Root, "Before.xml");
-    static readonly string Helper = Path.Combine(Root, "ShuSize.exe");
+    static readonly string OldCommand = "\"" + Path.Combine(Root, "ShuSize.exe") + "\" --login";
+    static readonly string Helper = Path.Combine(Root, "ShuSize-1.1.1.exe");
     static readonly string Command = "\"" + Helper + "\" --login";
+    static readonly string GuardCommand = "\"" + Helper + "\" --guard";
     static readonly string[] Roles =
         "Arrow Help AppStarting Wait Crosshair IBeam NWPen No SizeNS SizeWE SizeNWSE SizeNESW SizeAll UpArrow Hand Pin Person".Split(' ');
     static readonly int[] Ids = {
@@ -82,14 +84,14 @@ internal static class Engine
     {
         public readonly string Scheme, Source, Destination, Listing;
         public readonly int Size;
-        public Pack(string theme, int size)
+        public Pack(string theme, int size, string legacyFolder = null)
         {
             if ((theme != "Harvest" && theme != "Paopao") || (size != 32 && size != 48 && size != 64))
                 throw new ArgumentException("请选择有效主题和尺寸。");
             Size = size;
-            Scheme = "Shu - " + theme + " " + size + " px";
+            Scheme = "Shu - " + theme + " " + size + (legacyFolder == null ? " px" : "");
             Source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shu-" + theme, size.ToString());
-            Destination = Path.Combine(Root, theme, size.ToString());
+            Destination = legacyFolder ?? Path.Combine(Root, theme, size.ToString());
             string prefix = Path.Combine(@"%LOCALAPPDATA%", Relative, theme, size.ToString());
             Listing = String.Join(",", Array.ConvertAll(Roles, r => Path.Combine(prefix, r + ".ani")));
         }
@@ -99,7 +101,8 @@ internal static class Engine
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Cursors)) {
                 if (k == null || k.GetValue("") as string != Scheme) return false;
                 for (int i=0; i<Roles.Length; ++i)
-                    if (!String.Equals(k.GetValue(Roles[i]) as string, FileAt(i), StringComparison.OrdinalIgnoreCase))
+                    if (!String.Equals(Environment.ExpandEnvironmentVariables(k.GetValue(Roles[i]) as string ?? ""),
+                                       FileAt(i), StringComparison.OrdinalIgnoreCase))
                         return false;
                 return true;
             }
@@ -138,11 +141,12 @@ internal static class Engine
                 }
             } catch { Dispose(); throw; }
         }
-        public bool Install(Pack p, bool login, bool force)
+        public Shape[] Reference() { return (Shape[])expected.Clone(); }
+        public bool Install(Pack p, bool login, bool force, bool guard = false)
         {
             for (int i=0; i<Roles.Length; ++i) {
                 if (!force && expected[i].Same(Live(i))) continue;
-                if (login && (!AutoEnabled() || !p.Selected())) return false;
+                if (login && (!(guard ? GuardEnabled() : OnceEnabled()) || !p.Selected())) return false;
                 if (!SetSystemCursor(handles[i], Ids[i]))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "未能应用 " + Roles[i] + "。");
                 handles[i] = IntPtr.Zero; // SetSystemCursor takes ownership.
@@ -267,24 +271,44 @@ internal static class Engine
         }
     }
 
-    public static bool AutoEnabled()
+    static object StartupValue()
     {
         using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Run))
-            return k != null && (k.GetValue(TaskName) as string) == Command;
+            return k == null ? null : k.GetValue(TaskName, null, Raw);
     }
-    static void ConfigureAuto(bool enabled)
+    static bool Ours(object value)
     {
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Run)) {
-            object prior = k == null ? null : k.GetValue(TaskName, null, Raw);
-            if (prior != null && !Command.Equals(prior)) {
-                if (enabled) throw new InvalidOperationException("同名登录项已被占用，已保留原设置。");
-                return;
-            }
-            if ((prior != null) == enabled) return;
-        }
+        return Command.Equals(value) || GuardCommand.Equals(value) || OldCommand.Equals(value);
+    }
+    public static bool AutoEnabled() { return Ours(StartupValue()); }
+    public static bool GuardEnabled() { return GuardCommand.Equals(StartupValue()); }
+    static bool OnceEnabled() { return Command.Equals(StartupValue()); }
+    static void WriteStartup(string command)
+    {
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Run)) {
-            if (enabled) k.SetValue(TaskName, Command, RegistryValueKind.String);
+            if (command != null) k.SetValue(TaskName, command, RegistryValueKind.String);
             else k.DeleteValue(TaskName, false);
+        }
+    }
+    static void ConfigureAuto(bool enabled, bool guard = false)
+    {
+        object prior = StartupValue();
+        if (prior != null && !Ours(prior)) {
+            if (enabled) throw new InvalidOperationException("同名登录项已被占用，已保留原设置。");
+            return;
+        }
+        string next = guard ? GuardCommand : (enabled ? Command : null);
+        if (!Object.Equals(prior,next)) WriteStartup(next);
+        if (!guard) return;
+        try {
+            using (System.Diagnostics.Process proc = System.Diagnostics.Process.Start(
+                       new System.Diagnostics.ProcessStartInfo(Helper,"--guard") {
+                           WorkingDirectory=Root, UseShellExecute=false })) {
+                if (proc == null) throw new InvalidOperationException("未能启动守护程序。");
+            }
+        } catch {
+            WriteStartup(prior as string);
+            throw;
         }
     }
 
@@ -298,8 +322,9 @@ internal static class Engine
             try { action(); } finally { gate.ReleaseMutex(); }
         }
     }
-    public static void Apply(string theme, int size, bool auto)
+    public static void Apply(string theme, int size, bool auto, bool guard)
     {
+        auto = auto || guard;
         Validate(theme,size);
         Pack p = new Pack(theme,size);
         Locked(delegate {
@@ -326,7 +351,7 @@ internal static class Engine
                     for (int attempt=0; attempt<3 && !ok; ++attempt)
                         using (Set set = new Set(p,false)) ok=set.Install(p,false,true);
                     if (!ok || !p.Selected()) throw new InvalidOperationException("系统未保持所选尺寸，请关闭鼠标属性窗口后重试。");
-                    ConfigureAuto(auto);
+                    ConfigureAuto(auto, guard);
                 } catch {
                     if (old == null) schemes.DeleteValue(p.Scheme,false);
                     Reset(k,before);
@@ -348,10 +373,26 @@ internal static class Engine
     }
     static Pack SelectedPack()
     {
+        string current = Current();
+        if (!current.StartsWith("Shu - ",StringComparison.Ordinal)) return null;
         foreach (string theme in new string[] {"Harvest","Paopao"})
             foreach (int size in new int[] {32,48,64}) {
-                Pack p = new Pack(theme,size);
-                if (p.Selected()) return p;
+                string name = "Shu - " + theme + " " + size;
+                if (current == name + " px") {
+                    Pack p = new Pack(theme,size);
+                    return p.Selected() ? p : null;
+                }
+                if (current != name) continue;
+                // The original per-user and system INF schemes use different layouts.
+                string side = size.ToString();
+                string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Cursors", (theme=="Paopao" ? "ShuPP" : "Shu") + side);
+                string system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    "Cursors", theme=="Paopao" ? "ShuPP"+side : Path.Combine("ShuHarvest",side));
+                foreach (string folder in new string[] {local,system}) {
+                    Pack p = new Pack(theme,size,folder);
+                    if (p.Selected()) return p;
+                }
             }
         return null;
     }
@@ -363,7 +404,7 @@ internal static class Engine
             try {
                 bool stop = false;
                 Locked(delegate {
-                    if (!AutoEnabled()) { stop=true; return; }
+                    if (!OnceEnabled()) { stop=true; return; }
                     Pack p=SelectedPack();
                     if (p==null) { stop=true; return; }
                     using (Set set=new Set(p,false)) ok=set.Install(p,true,delay==0 || !ok);

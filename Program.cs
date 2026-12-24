@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("黍的动态光标")]
 [assembly: AssemblyProduct("Shu Cursors")]
 [assembly: AssemblyDescription("稻穗摇摇 · 黍泡泡 | Windows 光标尺寸选择器")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 internal static class Program
 {
@@ -20,6 +20,13 @@ internal static class Program
     private static int Main(string[] args)
     {
         SetProcessDPIAware();
+        if (args.Length == 1 && args[0] == "--guard")
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            try { return Engine.Watch(); }
+            catch { return 1; }
+        }
         if (args.Length == 1 && args[0] == "--login")
         {
             try { return Engine.Login(); }

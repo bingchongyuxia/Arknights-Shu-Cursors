@@ -25,13 +25,14 @@ internal sealed class ShuWindow : Form
     readonly Timer timer = new Timer();
     readonly Stopwatch watch = new Stopwatch();
     readonly CheckBox login = new CheckBox();
+    readonly CheckBox guard = new CheckBox();
     readonly Choice apply;
     readonly float scale;
     readonly Font normal, heading, smaller, bold;
     string theme, status = "";
     int size = 48, role, frame;
     Animation anim;
-    bool working;
+    bool working, optionsEdited;
 
     int Px(int n) { return (int)Math.Round(n * scale); }
     Rectangle R(int x, int y, int w, int h) { return new Rectangle(Px(x), Px(y), Px(w), Px(h)); }
@@ -69,8 +70,7 @@ internal sealed class ShuWindow : Form
                 foreach (int n in new[] { 32, 48, 64 })
                     if (current.EndsWith(n.ToString()) || current.EndsWith(n+" px", StringComparison.OrdinalIgnoreCase)) size = n;
             }
-            login.Checked = Engine.AutoEnabled();
-        } catch { login.Checked = false; }
+        } catch { /* Keep the first available theme if Windows cannot report a selection. */ }
 
         int j = 0;
         foreach (string id in themes) {
@@ -84,12 +84,23 @@ internal sealed class ShuWindow : Form
                 delegate { size=n; Preview(); }, delegate { return size == n; });
             c.AccessibleName = n+" 像素";
         }
-        login.Bounds = R(307,255,355,26);
-        login.Text = "登录 Windows 时自动恢复尺寸";
-        login.Font = normal;
-        login.ForeColor = Ink;
-        login.BackColor = Paper;
-        Controls.Add(login);
+        AddOption(login,307,"登录时恢复尺寸");
+        AddOption(guard,495,"后台守护尺寸");
+        login.CheckedChanged += delegate {
+            if (!login.Checked) guard.Checked = false;
+            optionsEdited = true;
+            Invalidate(R(306,279,368,37));
+        };
+        guard.CheckedChanged += delegate {
+            if (guard.Checked) login.Checked = true;
+            optionsEdited = true;
+            Invalidate(R(306,279,368,37));
+        };
+        ReadOptions();
+        // The tray menu may have disabled the guard while this window was open.
+        Activated += delegate {
+            if (!working && !optionsEdited) ReadOptions();
+        };
         apply = Add("应用光标", R(306,331,227,47), delegate { Run(false); }, null);
         apply.Primary = true;
         Add("还原设置", R(545,331,127,47), delegate { Run(true); }, null);
@@ -113,6 +124,24 @@ internal sealed class ShuWindow : Form
 
     Font Face(float px, bool strong) {
         return new Font("Microsoft YaHei UI", px*scale, strong ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+    }
+    void AddOption(CheckBox box, int x, string text)
+    {
+        box.Bounds = R(x,254,177,27);
+        box.Text = text;
+        box.Font = normal;
+        box.ForeColor = Ink;
+        box.BackColor = Paper;
+        Controls.Add(box);
+    }
+    void ReadOptions()
+    {
+        try {
+            bool enabled = Engine.GuardEnabled();
+            login.Checked = enabled || Engine.AutoEnabled();
+            guard.Checked = enabled;
+        } catch { /* Leave both options off on first launch. */ }
+        optionsEdited = false;
     }
     Choice Add(string label, Rectangle bounds, Action click, Func<bool> selected)
     {
@@ -147,7 +176,7 @@ internal sealed class ShuWindow : Form
     {
         if (working) return;
         if (undo && MessageBox.Show(this,
-            "将恢复首次使用本工具前的指针设置，并关闭本工具的登录恢复。继续吗？",
+            "将恢复首次使用本工具前的指针设置，并关闭登录恢复和后台守护。继续吗？",
             "还原设置", MessageBoxButtons.OKCancel, MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
         working = true;
@@ -157,8 +186,8 @@ internal sealed class ShuWindow : Form
         Refresh();
         try {
             if (undo) Engine.Restore();
-            else Engine.Apply(theme, size, login.Checked);
-            login.Checked = Engine.AutoEnabled();
+            else Engine.Apply(theme, size, login.Checked, guard.Checked);
+            ReadOptions();
             ReadStatus();
             status = (undo ? "已还原" : "已应用"+NameOf(theme)) + "   ·   " + status;
         } catch (Exception ex) {
@@ -190,12 +219,15 @@ internal sealed class ShuWindow : Form
         Scene(g);
         g.Restore(state);
         Label(g,"黍的动态光标",heading,R(305,20,278,42),Ink,false);
-        Label(g,"v1.1.0",smaller,R(610,27,62,28),Muted,true);
+        Label(g,"v1.1.1",smaller,R(610,27,62,28),Muted,true);
         Label(g,"选择主题",bold,R(306,74,366,22),Ink,false);
         if (themes.Count == 0) Label(g,"请将安装包完整解压后再打开",normal,R(306,103,366,41),Ink,false);
         Label(g,"指针大小",bold,R(306,161,72,22),Ink,false);
         Label(g,"像素",smaller,R(382,162,54,22),Muted,false);
-        Label(g,"只对本工具应用的方案生效，检查后自动退出。",smaller,R(307,284,366,24),Muted,false);
+        string hint = guard.Checked ? "应用后持续校正尺寸，随登录启动。可在托盘退出或停用。" :
+            login.Checked ? "每次登录后检查指针尺寸，完成后自动退出。" :
+            "可选登录时短暂复查，或开启后台守护持续校正。";
+        Label(g,hint,smaller,R(307,284,366,24),Muted,false);
         Label(g,status,smaller,R(306,393,366,26),Pine,true);
         Label(g,"动态预览",bold,R(0,18,274,30),Ink,true);
         if (anim == null) {

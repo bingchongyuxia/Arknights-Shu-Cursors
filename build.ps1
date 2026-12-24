@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1 or PowerShell 7 on Windows, .NET Framework 4.x.
 # All inputs are local. No network, downloads, installation or cursor changes.
-param([string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist\v1.1.0'))
+param([string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist\v1.1.1'))
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -49,14 +49,14 @@ $ico[13] = 0
 $icon = Join-Path $stage 'Shu.ico'
 [IO.File]::WriteAllBytes($icon,$ico)
 $exe = Join-Path $stage 'ShuSize.exe'
-$files = 'Program.cs','Window.cs','Engine.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$files = 'Program.cs','Window.cs','Engine.cs','Guard.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /warn:4 "/out:$exe" "/win32icon:$icon" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Core.dll $files
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 $hashes = foreach ($variant in 'Harvest','Paopao','Bundle') {
     $name = "Shu-$variant"
     $folder = [IO.Directory]::CreateDirectory((Join-Path $stage "package-$variant")).FullName
-    $pkg = [IO.Directory]::CreateDirectory((Join-Path $folder "$name-1.1.0")).FullName
+    $pkg = [IO.Directory]::CreateDirectory((Join-Path $folder "$name-1.1.1")).FullName
     Copy-Item -LiteralPath $exe -Destination $pkg
     foreach ($theme in $themes) {
         if ($variant -eq 'Bundle' -or $theme -eq $variant) {
