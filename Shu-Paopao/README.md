@@ -1,8 +1,8 @@
 # 黍泡泡 · 午后小憩
 
-**[下载 v1.1.0 完整安装包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.0/Shu-Paopao.zip)** · [下载双主题整合包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.0/Shu-Bundle.zip) · [安装与还原指南](../README.md)
+**[下载 v1.1.1 完整安装包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.1/Shu-Paopao.zip)** · [下载双主题整合包](https://github.com/bingchongyuxia/Arknights-Shu-Cursors/releases/download/v1.1.1/Shu-Bundle.zip) · [安装与还原指南](../README.md)
 
-完整解压后，双击 `ShuSize.exe`，选好 32、48 或 64 像素，再点「应用光标」。窗口底部会显示当前系统箭头的实测宽度。旧版用户可直接用新版重新应用。
+完整解压后，双击 `ShuSize.exe`，选好 32、48 或 64 像素，再点「应用光标」。窗口底部会显示当前系统箭头的实测宽度。若使用中指针又变小，可勾选「后台守护尺寸」再应用。它会随登录启动，支持从托盘停用。旧版用户也可以这样升级。
 
 ![全部 17 种动态光标](Preview.gif)
 
